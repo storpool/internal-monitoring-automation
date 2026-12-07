@@ -11,5 +11,4 @@ collections:
     type: git
     source: https://github.com/netcho/opennebula-collection
   - name: prometheus.prometheus
-    type: git
-    source: https://github.com/storpool/prometheus-ansible
+    version: 0.31.0
