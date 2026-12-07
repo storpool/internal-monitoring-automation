@@ -12,6 +12,7 @@ groups:
         annotations:
           summary: "IKE tunnel {{ $labels.name }} is not established"
           description: "Check peer reachability, credentials, phase1 config, and strongSwan logs."
+          resolved: 'IKE tunnel {{ $labels.name }} on {{ $labels.instance }} is established again.'
 
       - alert: ChildSADown
         expr: (strongswan_sa_state != 1) and  on(ike_id) (label_replace(strongswan_ike_state,"ike_id", "$1", "uniqueid", "(.*)") == 1)
@@ -22,6 +23,7 @@ groups:
         annotations:
           summary: "Child SA down"
           description: "Traffic tunnel not established (strongswan_sa_state) while IKE is up. Check phase2 proposals, routing, and policy mismatches."
+          resolved: 'Child SA of IPsec tunnel {{ $labels.ike_name }} on {{ $labels.instance }} is established again.'
 
       - alert: IKEFlapping
         expr: count without (uniqueid) (last_over_time(strongswan_ike_established_second[10m])) > 2
@@ -32,6 +34,7 @@ groups:
         annotations:
           summary: "IKE flapping on {{ $labels.instance }}"
           description: "Tunnel {{ $labels.name }} has reset its connection {{ $value }} times in the last 10 minutes. Investigate network instability, DPD settings, or mismatched lifetimes."
+          resolved: 'IKE tunnel {{ $labels.name }} on {{ $labels.instance }} has stopped flapping.'
 
       - alert: ChildSAFlapping
         expr: count without (child_id,ike_id) (last_over_time(strongswan_sa_established_second[10m])) > 1 and strongswan_ike_state == 1
@@ -42,6 +45,7 @@ groups:
         annotations:
           summary: "Child SA flapping (strongswan_sa_established_second resets)"
           description: "Child SA unstable. Check rekey timers, packet drops, and crypto mismatches."
+          resolved: 'Child SA of IPsec tunnel {{ $labels.ike_name }} on {{ $labels.instance }} has stopped flapping.'
 
       - alert: IKERekeyIntervalTooLong
         expr: (strongswan_ike_established_second + strongswan_ike_rekey_second) > 28800
@@ -52,6 +56,7 @@ groups:
         annotations:
           summary: "IKE rekey interval exceeds 8 hours"
           description: "Derived IKE rekey interval is greater than 8h. This may violate security policy. Check lifetime/rekey configuration on both peers."
+          resolved: 'IKE rekey interval of tunnel {{ $labels.name }} on {{ $labels.instance }} is back within 8 hours.'
 
       - alert: SARekeyIntervalTooLong
         expr: (strongswan_sa_established_second + strongswan_sa_rekey_second) > 3600
@@ -62,6 +67,7 @@ groups:
         annotations:
           summary: "Child SA rekey interval exceeds policy"
           description: "Derived Child SA rekey interval is higher than expected. Verify SA lifetime and rekey timers."
+          resolved: 'Child SA rekey interval of IPsec tunnel {{ $labels.ike_name }} on {{ $labels.instance }} is back within policy.'
 
       - alert: NoChildSA
         expr: (strongswan_ike_children == 0) and on(name,uniqueid) (strongswan_ike_state == 1)
@@ -72,6 +78,7 @@ groups:
         annotations:
           summary: "No child SAs (strongswan_ike_children == 0)"
           description: "IKE established but no active tunnels. Verify traffic selectors, policies, and routing."
+          resolved: 'IKE tunnel {{ $labels.name }} on {{ $labels.instance }} has an active child SA again.'
 
       - alert: NoInboundTraffic
         expr: sum by (ike_id, ike_name) ((rate(strongswan_sa_bytes_inbound[5m]) < 1) and on(child_id, ike_id) (strongswan_sa_state == 1)) == count by (ike_id, ike_name) ( (strongswan_sa_state == 1))
@@ -82,6 +89,7 @@ groups:
         annotations:
           summary: "No inbound traffic (rate(strongswan_sa_bytes_inbound[5m]) == 0)"
           description: "No inbound traffic detected. Check routing, firewall rules, and remote peer transmission."
+          resolved: 'IPsec tunnel {{ $labels.ike_name }} is receiving traffic again.'
 
       - alert: NoOutboundTraffic
         expr: sum by (ike_id, ike_name) ((rate(strongswan_sa_bytes_outbound[5m]) < 1) and on(child_id, ike_id) (strongswan_sa_state == 1)) == count by (ike_id, ike_name) ( (strongswan_sa_state == 1))
@@ -92,6 +100,7 @@ groups:
         annotations:
           summary: "No outbound traffic (rate(strongswan_sa_bytes_outbound[5m]) == 0)"
           description: "No outbound traffic detected. Verify local routing, policies, and application flow."
+          resolved: 'IPsec tunnel {{ $labels.ike_name }} is sending traffic again.'
 
       - alert: NoRecentInbound
         expr: sum by (ike_id, ike_name) ((strongswan_sa_last_inbound_seconds > 60) and on(child_id, ike_id) (strongswan_sa_state == 1)) == count by (ike_id, ike_name) ( (strongswan_sa_state == 1)) 
@@ -102,6 +111,7 @@ groups:
         annotations:
           summary: "No recent inbound packets (>60s, strongswan_sa_last_inbound_seconds)"
           description: "Inbound traffic idle. Verify connectivity, remote activity, and firewall rules."
+          resolved: 'IPsec tunnel {{ $labels.ike_name }} has recent inbound traffic again.'
 
       - alert: NoRecentOutbound
         expr: sum by (ike_id, ike_name) ((strongswan_sa_last_outbound_seconds > 60) and on(child_id, ike_id) (strongswan_sa_state == 1)) == count by (ike_id, ike_name) ( (strongswan_sa_state == 1)) 
@@ -112,6 +122,7 @@ groups:
         annotations:
           summary: "No recent outbound packets (>60s, strongswan_sa_last_outbound_seconds)"
           description: "Outbound traffic idle. Check local applications and routing."
+          resolved: 'IPsec tunnel {{ $labels.ike_name }} has recent outbound traffic again.'
 
       - alert: PacketRateDrop
         expr: sum by (ike_id, ike_name) ((rate(strongswan_sa_packets_inbound[5m]) < 1) and on(child_id, ike_id) (strongswan_sa_state == 1)) == count by (ike_id, ike_name) ( (strongswan_sa_state == 1))
@@ -122,6 +133,7 @@ groups:
         annotations:
           summary: "Low packet rate (<1 pkt/s, strongswan_sa_packets_inbound)"
           description: "Inbound packet rate very low. Investigate congestion, drops, or application inactivity."
+          resolved: 'Inbound packet rate of IPsec tunnel {{ $labels.ike_name }} is back to normal.'
 
       - alert: WeakSAEncryption
         expr: strongswan_ike_state == 1 and strongswan_sa_encryption_keysize < 256
@@ -132,6 +144,7 @@ groups:
         annotations:
           summary: "Weak SA encryption (<256 bits, strongswan_sa_encryption_keysize)"
           description: "Encryption strength below recommended level. Upgrade cipher suites to AES-256 or stronger."
+          resolved: 'IPsec tunnel {{ $labels.name }} on {{ $labels.instance }} no longer uses weak child SA encryption.'
 
       - alert: WeakIKEEncryption
         expr: strongswan_ike_state == 1 and strongswan_ike_encryption_keysize < 256
@@ -142,6 +155,7 @@ groups:
         annotations:
           summary: "Weak IKE encryption (<256 bits, strongswan_ike_encryption_keysize)"
           description: "IKE encryption is weak. Update phase1 proposals to stronger algorithms."
+          resolved: 'IKE tunnel {{ $labels.name }} on {{ $labels.instance }} no longer uses weak encryption.'
 
       - alert: MissingIntegrityProtection
         expr: strongswan_sa_integrity_keysize == 0 and strongswan_sa_encryption_keysize < 256
@@ -152,6 +166,7 @@ groups:
         annotations:
           summary: "Missing integrity protection (strongswan_sa_integrity_keysize == 0)"
           description: "Traffic may lack integrity protection. Enable authentication (e.g., SHA-256) and avoid weak encryption."
+          resolved: 'Child SA of IPsec tunnel {{ $labels.ike_name }} on {{ $labels.instance }} no longer lacks integrity protection.'
 
       - alert: WeakIKEIntegrity
         expr: strongswan_ike_integrity_keysize != 0 and strongswan_ike_integrity_keysize < 128
@@ -162,6 +177,7 @@ groups:
         annotations:
           summary: "Weak IKE integrity (<128 bits, strongswan_ike_integrity_keysize)"
           description: "Integrity algorithm is weak. Upgrade to SHA-256 or better."
+          resolved: 'IKE tunnel {{ $labels.name }} on {{ $labels.instance }} no longer uses a weak integrity algorithm.'
 
       - alert: LegacyIKEVersion
         expr: strongswan_ike_state == 1 and strongswan_ike_version != 2 
@@ -172,6 +188,7 @@ groups:
         annotations:
           summary: "Legacy IKE version detected (strongswan_ike_version != 2)"
           description: "IKEv1 in use. Migrate to IKEv2 for improved security and stability."
+          resolved: 'IKE tunnel {{ $labels.name }} on {{ $labels.instance }} no longer uses IKEv1.'
 
       - alert: RekeyDisabled
         expr: strongswan_sa_rekey_second == 0
@@ -182,6 +199,7 @@ groups:
         annotations:
           summary: "Rekey disabled (strongswan_sa_rekey_second == 0)"
           description: "No rekey configured. Enable rekeying to prevent stale sessions and security risks."
+          resolved: 'Child SA of IPsec tunnel {{ $labels.ike_name }} on {{ $labels.instance }} has rekeying enabled.'
 
       - alert: IKERenewalDisabled
         expr: strongswan_ike_state == 1 and strongswan_ike_reauth_second == 0 and strongswan_ike_rekey_second == 0
@@ -192,6 +210,7 @@ groups:
         annotations:
           summary: "IKE renewal disabled (reauth + rekey == 0)"
           description: "Both reauthentication and rekeying are disabled for a connection. The IKE SA will eventually expire without being renewed."
+          resolved: 'IKE tunnel {{ $labels.name }} on {{ $labels.instance }} has reauthentication or rekeying enabled.'
 
     inhibit_rules:
       - source_match:

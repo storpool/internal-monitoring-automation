@@ -11,6 +11,7 @@ groups:
         annotations:
           summary: 'Host IPMI module is down'
           description: 'Host {{ $labels.instance }} IPMI module {{ $labels.collector }} is down'
+          resolved: 'Host {{ $labels.instance }} IPMI module {{ $labels.collector }} is back up.'
 
       - alert: IPMISensorCritical
         expr: ipmi_sensor_state == 2
@@ -21,6 +22,7 @@ groups:
         annotations:
           summary: 'Host IPMI sensor {{ $labels.name }} state is critical'
           description: 'Host {{ $labels.instance }} IPMI sensor {{ $labels.name }} of type {{ $labels.type }} is in critical state.'
+          resolved: 'Host {{ $labels.instance }} IPMI sensor {{ $labels.name }} is no longer in critical state.'
 
       - alert: IPMIFanSpeedCritical
         expr: ipmi_fan_speed_state == 2
@@ -31,3 +33,4 @@ groups:
         annotations:
           summary: 'Host fan speed is over critical limit'
           description: 'Host {{ $labels.instance }} {{ $labels.name }} speed is over the critical limit.'
+          resolved: 'Host {{ $labels.instance }} {{ $labels.name }} speed is back within limits.'

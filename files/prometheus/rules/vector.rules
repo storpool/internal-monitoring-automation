@@ -10,3 +10,4 @@ groups:
         annotations:
           summary: Vector buffer is getting full
           description: Vector buffer for {{ $labels.component_id }} is full at {{ $value }}%
+          resolved: 'Vector buffer for {{ $labels.component_id }} on {{ $labels.instance }} is back below 85%.'

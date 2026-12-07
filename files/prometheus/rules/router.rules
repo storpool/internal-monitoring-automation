@@ -11,3 +11,4 @@ groups:
         annotations:
           summary: 'NIC lost carrier'
           description: 'NIC {{ $labels.device }} on host {{ $labels.instance }} lost carrier.'
+          resolved: 'NIC {{ $labels.device }} on host {{ $labels.instance }} has carrier again.'

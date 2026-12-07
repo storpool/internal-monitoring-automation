@@ -3,7 +3,9 @@ groups:
   - name: BIRD
     rules:
       - alert: BGPSessionDown
-        expr: 'bird_protocol_up{proto="BGP", state != ""} == 0'
+        # "state" is aggregated away: it changes while a session is down, and every
+        # change would otherwise resolve the alert and fire a new one.
+        expr: 'max without (state) (bird_protocol_up{proto="BGP", state != ""}) == 0'
         for: 4s
         labels:
           severity: critical
@@ -11,6 +13,7 @@ groups:
         annotations:
           summary: 'BGP session is down'
           description: 'BGP session {{ $labels.name }} on {{ $labels.instance }} located at {{ $labels.location }} is down.'
+          resolved: 'BGP session {{ $labels.name }} on {{ $labels.instance }} is back up.'
 
       - alert: BGPNoImportedPrefixes
         expr: 'bird_protocol_prefix_import_count{proto="BGP", state="Established", import_filter!="REJECT"} == 0'
@@ -21,6 +24,7 @@ groups:
         annotations:
           summary: 'BGP session did not accept any prefix'
           description: 'BGP session {{ $labels.name }} on {{ $labels.instance }} located at {{ $labels.location }} did not import any prefix from its neighbour.'
+          resolved: 'BGP session {{ $labels.name }} on {{ $labels.instance }} is no longer importing zero prefixes.'
 
       - alert: BGPAnycastEndpointDown
         expr: 'bird_protocol_prefix_preferred_count{import_filter="int_anycast", name !~ ".*wireguard.*"} == 0'
@@ -30,3 +34,4 @@ groups:
         annotations:
           summary: 'BGP did not import into the FIB any prefix'
           description: 'No anycast endpoint was inserted into the FIB from BGP session {{ $labels.name }} on {{ $labels.instance }}.'
+          resolved: 'BGP session {{ $labels.name }} on {{ $labels.instance }} has an anycast endpoint in the FIB again.'

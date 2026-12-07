@@ -53,7 +53,7 @@
     {{- else if eq $kind "firewall" }}{{ $label = "Firewall" -}}
     {{- end -}}
 
-    {{- range .Alerts -}}
+    {{- range $i, $alert := .Alerts -}}
         {{- if eq .Status "firing" -}}
             {{- if eq .Labels.alertname "Watchdog" -}}
                 {{- "\n" -}}
@@ -66,6 +66,15 @@
             {{- if index .Annotations "description" -}}
                 {{- "\n" -}}
                 {{- .Annotations.description -}}
+            {{- end -}}
+        {{- else if eq $.Status "resolved" -}}
+            {{- if $i }}{{ "\n" }}{{ end -}}
+            {{- if index .Annotations "resolved" -}}
+                {{- .Annotations.resolved -}}
+            {{- else if index .Labels "instance" -}}
+                *{{ $label }}*: `{{ index .Labels "instance" }}` has recovered.
+            {{- else -}}
+                Recovered.
             {{- end -}}
         {{- end -}}
     {{- end -}}
@@ -95,10 +104,14 @@
         {{- end }}
     {{ else }}
         {{- range .Alerts -}}
-            {{- if eq (index .Labels "kind") "host" -}}
-                *Host*: `{{ .Labels.instance }}`
+            {{- if index .Annotations "resolved" -}}
+                {{ .Annotations.resolved }}
+            {{- else if eq (index .Labels "kind") "host" -}}
+                *Host*: `{{ .Labels.instance }}` has recovered.
+            {{- else if index .Labels "instance" -}}
+                *Device*: `{{ .Labels.instance }}` has recovered.
             {{- else -}}
-                *Device*: `{{ .Labels.instance }}`
+                Recovered.
             {{- end -}}
         {{- end -}}
     {{ end }}
