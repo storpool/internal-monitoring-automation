@@ -10,4 +10,5 @@ groups:
         annotations:
           summary: 'Jenkins failed to check for newer kernels'
           description: 'Jenkins new-kernels-check job health score has fallen below 90%'
+          resolved: 'Jenkins new-kernels-check job health score is back above 90%.'
 

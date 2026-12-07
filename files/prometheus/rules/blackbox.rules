@@ -10,6 +10,7 @@ groups:
         annotations:
           summary: '{{ $labels.instance }} not reachable'
           description: 'IPv4 connectivity to {{ $labels.instance }} has been unavailable for more than 2 minutes.'
+          resolved: 'IPv4 connectivity to {{ $labels.instance }} is restored.'
   - name: SSH
     rules:
       - alert: NoSSH
@@ -20,6 +21,7 @@ groups:
         annotations:
           summary: '{{ $labels.instance }} not reachable'
           description: 'SSH service at {{ $labels.instance }} has been unavailable for more than 2 minutes.'
+          resolved: 'SSH service at {{ $labels.instance }} is reachable again.'
   - name: HTTP
     rules:
       - alert: NoHTTP
@@ -30,3 +32,4 @@ groups:
         annotations:
           summary: '{{ $labels.instance }} HTTP service not accessible'
           description: 'HTTP service at {{ $labels.instance }} has been unavailable for more than 2 minutes.'
+          resolved: 'HTTP service at {{ $labels.instance }} is reachable again.'

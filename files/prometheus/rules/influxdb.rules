@@ -11,3 +11,4 @@ groups:
         annotations:
           summary: 'InfluxDB HTTP endpoint cannot be accessed'
           description: 'Prometheus cannot access InfluxDB HTTP endpoint at {{ $labels.address }} for more than 1 minute.'
+          resolved: 'InfluxDB HTTP endpoint at {{ $labels.address }} is accessible again.'

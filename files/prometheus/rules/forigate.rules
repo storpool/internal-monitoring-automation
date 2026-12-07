@@ -16,6 +16,7 @@ groups:
         annotations:
           summary: 'High CPU usage'
           description: 'CPU usage above 85% on Fortigate processor {{ $labels.processor }}.'
+          resolved: 'CPU usage on Fortigate {{ $labels.instance }} processor {{ $labels.processor }} is back below 85%.'
 
       - alert: FortigateHighVDOMCPU
         expr: fortigate_vdom_cpu_usage_ratio > 0.85
@@ -26,6 +27,7 @@ groups:
         annotations:
           summary: 'High VDOM CPU usage'
           description: 'VDOM {{ $labels.vdom }} CPU usage above 85%.'
+          resolved: 'VDOM {{ $labels.vdom }} CPU usage on {{ $labels.instance }} is back below 85%.'
 
       - alert: FortigateHighCPUIOWait
         expr: fortigate_system_performance_status_cpu_iowait_ratio > 0.30
@@ -36,6 +38,7 @@ groups:
         annotations:
           summary: 'High CPU IO wait'
           description: 'CPU IO wait above 30% on VDOM {{ $labels.vdom }}.'
+          resolved: 'CPU IO wait on VDOM {{ $labels.vdom }} of {{ $labels.instance }} is back below 30%.'
 
       # -------------------------
       # MEMORY
@@ -50,6 +53,7 @@ groups:
         annotations:
           summary: 'High memory usage'
           description: 'Memory usage above 85% on Fortigate.'
+          resolved: 'Memory usage on Fortigate {{ $labels.instance }} is back below 85%.'
 
       - alert: FortigateHAMemberHighMemory
         expr: fortigate_ha_member_memory_usage_ratio > 0.85
@@ -60,6 +64,7 @@ groups:
         annotations:
           summary: 'HA member memory high'
           description: 'HA member {{ $labels.hostname }} memory usage above 85%.'
+          resolved: 'HA member {{ $labels.hostname }} memory usage is back below 85%.'
 
       # -------------------------
       # HA CLUSTER
@@ -74,6 +79,7 @@ groups:
         annotations:
           summary: 'HA member missing'
           description: 'One Fortigate HA member is not reporting metrics.'
+          resolved: 'All Fortigate HA members are reporting metrics again.'
 
       - alert: FortigateHANoPrimary
         expr: sum(fortigate_ha_peer_primary) != 1
@@ -84,6 +90,7 @@ groups:
         annotations:
           summary: 'HA primary missing'
           description: 'No HA primary detected in Fortigate cluster.'
+          resolved: 'The Fortigate cluster has exactly one HA primary again.'
 
       # -------------------------
       # INTERFACES
@@ -98,6 +105,7 @@ groups:
         annotations:
           summary: 'Interface down'
           description: 'Interface {{ $labels.name }} ({{ $labels.alias }}) is down.'
+          resolved: 'Interface {{ $labels.name }} ({{ $labels.alias }}) on {{ $labels.instance }} is back up.'
 
       - alert: FortigateInterfaceErrorsRX
         expr: rate(fortigate_interface_receive_errors_total[5m]) > 0
@@ -108,6 +116,7 @@ groups:
         annotations:
           summary: 'Interface RX errors'
           description: 'Receive errors detected on interface {{ $labels.name }}.'
+          resolved: 'No more receive errors on interface {{ $labels.name }} of {{ $labels.instance }}.'
 
       - alert: FortigateInterfaceErrorsTX
         expr: rate(fortigate_interface_transmit_errors_total[5m]) > 0
@@ -118,6 +127,7 @@ groups:
         annotations:
           summary: 'Interface TX errors'
           description: 'Transmit errors detected on interface {{ $labels.name }}.'
+          resolved: 'No more transmit errors on interface {{ $labels.name }} of {{ $labels.instance }}.'
 
       # -------------------------
       # NETWORK TRAFFIC
@@ -134,6 +144,7 @@ groups:
         annotations:
           summary: "HA traffic gap too small"
           description: "Network usage on primary HA member is unexpectedly close to secondary, possible failover or misconfiguration."
+          resolved: 'Network usage on the Fortigate HA members is back to the expected primary/secondary split.'
 
       - alert: FortigateTrafficSpikeRX
         expr: rate(fortigate_interface_receive_bytes_total[1m]) > 1000000000
@@ -144,6 +155,7 @@ groups:
         annotations:
           summary: 'RX traffic spike'
           description: 'High receive traffic on interface {{ $labels.name }}.'
+          resolved: 'Receive traffic on interface {{ $labels.name }} of {{ $labels.instance }} is back to normal.'
 
       - alert: FortigateTrafficSpikeTX
         expr: rate(fortigate_interface_transmit_bytes_total[1m]) > 1000000000
@@ -154,6 +166,7 @@ groups:
         annotations:
           summary: 'TX traffic spike'
           description: 'High transmit traffic on interface {{ $labels.name }}.'
+          resolved: 'Transmit traffic on interface {{ $labels.name }} of {{ $labels.instance }} is back to normal.'
 
       # -------------------------
       # SESSIONS
@@ -168,6 +181,7 @@ groups:
         annotations:
           summary: 'High session count'
           description: 'Fortigate has more than 200k active sessions.'
+          resolved: 'Fortigate {{ $labels.instance }} is back below 200k active sessions.'
 
       - alert: FortigateHASessionSyncBroken
         expr: min(fortigate_ha_member_sessions) == 0
@@ -177,6 +191,7 @@ groups:
         annotations:
           summary: HA session synchronization broken
           description: Secondary firewall reports zero sessions.
+          resolved: 'The secondary Fortigate reports sessions again.'
 
       - alert: FortigateHASessionSyncLag
         expr: |
@@ -189,6 +204,7 @@ groups:
         annotations:
           summary: HA session tables diverging
           description: Session count on HA members differs by more than 10%.
+          resolved: 'Session counts on the Fortigate HA members no longer differ by more than 10%.'
 
       # -------------------------
       # LOG SYSTEM
@@ -203,6 +219,7 @@ groups:
         annotations:
           summary: 'Log disk usage high'
           description: 'Log disk usage above 80% on VDOM {{ $labels.vdom }}.'
+          resolved: 'Log disk usage on VDOM {{ $labels.vdom }} of {{ $labels.instance }} is back below 80%.'
 
       - alert: FortigateFortianalyzerQueueFailure
         expr: fortigate_log_fortianalyzer_queue_logs{state="failed"} > 0
@@ -213,6 +230,7 @@ groups:
         annotations:
           summary: 'Fortianalyzer log queue failure'
           description: 'Logs failing to send to Fortianalyzer.'
+          resolved: 'Logs from {{ $labels.instance }} are being sent to Fortianalyzer again.'
 
       # -------------------------
       # DNS
@@ -227,6 +245,7 @@ groups:
         annotations:
           summary: 'High DNS latency'
           description: 'DNS latency above 500ms to {{ $labels.ip }}.'
+          resolved: 'DNS latency from {{ $labels.instance }} to {{ $labels.ip }} is back below 500ms.'
 
       # -------------------------
       # NTP
@@ -241,6 +260,7 @@ groups:
         annotations:
           summary: 'High NTP offset'
           description: 'Clock offset above 500ms from NTP server {{ $labels.server }}.'
+          resolved: 'Clock offset of {{ $labels.instance }} from NTP server {{ $labels.server }} is back below 500ms.'
 
       # -------------------------
       # CERTIFICATES
@@ -255,6 +275,7 @@ groups:
         annotations:
           summary: 'Certificate expiring soon'
           description: 'Certificate {{ $labels.name }} expires within 7 days.'
+          resolved: 'Certificate {{ $labels.name }} on {{ $labels.instance }} is no longer within 7 days of expiry.'
 
       - alert: FortigateCertificateExpired
         expr: fortigate_certificate_valid_to_seconds < time()
@@ -265,3 +286,4 @@ groups:
         annotations:
           summary: 'Certificate expired'
           description: 'Certificate {{ $labels.name }} has expired.'
+          resolved: 'Certificate {{ $labels.name }} on {{ $labels.instance }} is no longer expired.'

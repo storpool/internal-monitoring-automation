@@ -11,6 +11,7 @@ groups:
         annotations:
           summary: 'Systemd unit transitioned to failed state'
           description: 'Systemd unit {{ $labels.name }} went into failed state'
+          resolved: 'Systemd unit {{ $labels.name }} on {{ $labels.instance }} is no longer in failed state.'
 
       # Enable to monitor SystemdUnitStoppedButEnabled
       #- alert: SystemdUnitStoppedButEnabled
