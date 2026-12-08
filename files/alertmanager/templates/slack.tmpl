@@ -7,11 +7,17 @@
 {{/*
   Exactly one line for one alert:
     [FIRING] <link|alertname> · severity · `instance` — summary
+    [RESOLVED] alertname · severity · `instance` — summary
+  The name links to Karma only while the alert is firing: Karma does not show resolved alerts.
   Whitespace in the annotation is collapsed so that it can never span several lines.
   A resolved alert prints its "resolved" annotation instead of the summary, when the rule has one.
 */}}
 {{ define "__alert_line" -}}
-    [{{ .Status | toUpper }}] <{{ template "__alert_link" . }}|{{ .Labels.alertname }}>
+    [{{ .Status | toUpper }}] {{ if eq .Status "firing" -}}
+        <{{ template "__alert_link" . }}|{{ .Labels.alertname }}>
+    {{- else -}}
+        {{ .Labels.alertname }}
+    {{- end -}}
     {{- with .Labels.severity }} · {{ . }}{{ end -}}
     {{- if .Labels.instance }} · `{{ .Labels.instance }}`
     {{- else if eq .Labels.alertname "Watchdog" }} · `{{ alertmanager_internal_domain }}`
