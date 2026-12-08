@@ -3,9 +3,15 @@ groups:
   - name: BIRD
     rules:
       - alert: BGPSessionDown
-        # "state" is aggregated away: it changes while a session is down, and every
-        # change would otherwise resolve the alert and fire a new one.
-        expr: 'max without (state) (bird_protocol_up{proto="BGP", state != ""}) == 0'
+        # Fires once per session, and only while it is down:
+        #  - "state" is aggregated away. BIRD rewrites it every few seconds while a session is
+        #    down (Active <-> Connect, plus the last error), and as an alert label every rewrite
+        #    resolved the alert and fired a new one.
+        #  - last_over_time bridges failed scrapes. A scrape timeout marks every series of the
+        #    router stale, which would otherwise resolve the alert and fire it again.
+        # The session has to stay down for the whole window: its last "Established" sample
+        # keeps the result at 1 until it is 30s old.
+        expr: 'max without (state) (last_over_time(bird_protocol_up{proto="BGP", state != ""}[30s])) == 0'
         for: 4s
         labels:
           severity: critical
