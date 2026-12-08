@@ -14,10 +14,7 @@ karma_configuration:
   alertAcknowledgement:
     enabled: yes
   annotations:
-    strip:
-      - slack_full_msg
-    order:
-      - summary
+    keep:
       - description
   grid:
     sorting:
