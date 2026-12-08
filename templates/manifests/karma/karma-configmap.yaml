@@ -38,6 +38,12 @@ data:
               critical: 1
               warning: 2
               info: 3
+    history:
+      rewrite:
+        # Alerts link back to the vmalert pod that fired them, which is not
+        # resolvable and has no query API. Alert history is in VictoriaMetrics.
+        - source: 'http://vmalert-internal-.+'
+          uri: http://vmsingle-metrics:8429
     karma:
       name: Internal Infrastructure Alerts
     labels:
