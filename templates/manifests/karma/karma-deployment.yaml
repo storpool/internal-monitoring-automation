@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: karma
   namespace: internal-monitoring
+  annotations:
+    reloader.stakater.com/auto: "true"
   labels:
     storpool.com/env: production
 spec:

@@ -27,6 +27,8 @@ data:
       order:
         - summary
         - description
+    custom:
+      css: /etc/karma/custom.css
     grid:
       sorting:
         order: label
@@ -53,16 +55,50 @@ data:
               color: "#ffae42"
             - value: critical
               color: "#ff220c"
-      strip:
-        - grafana_url
-        - snmp_mib
-        - proto
-        - ifIndex
-        - ifDescr
-        - ifName
-        - ifAlias
+      keep:
+        - alertname
+        - severity
+        - instance
     receivers:
       strip:
         - slack_dont_send_resolved
     ui:
       minimalGroupWidth: 360
+  custom.css: |
+    /*
+     * Tint alerts by severity: critical red, warning yellow, info blue.
+     *
+     * Karma exposes no label value that CSS can select on, so the severity
+     * badge is matched by the inline background colour it gets from
+     * labels.color.custom in config.yaml. Keep the RGB triplets below in sync
+     * with those colours:
+     *   info     #87c4e0 = 135, 196, 224
+     *   warning  #ffae42 = 255, 174, 66
+     *   critical #ff220c = 255, 34, 12
+     */
+
+    /* Alert rows. The severity badge sits on the row itself, or in the group
+       footer when every alert in the group shares the same severity. */
+    .components-grid-alertgrid-alertgroup-alert:has(.components-label[style*="135, 196, 224"]),
+    .components-grid-alertgrid-alertgroup:has(.components-grid-alertgrid-alertgroup-footer .components-label[style*="135, 196, 224"]) .components-grid-alertgrid-alertgroup-alert {
+      background-color: rgba(13, 110, 253, 0.25) !important;
+    }
+    .components-grid-alertgrid-alertgroup-alert:has(.components-label[style*="255, 174, 66"]),
+    .components-grid-alertgrid-alertgroup:has(.components-grid-alertgrid-alertgroup-footer .components-label[style*="255, 174, 66"]) .components-grid-alertgrid-alertgroup-alert {
+      background-color: rgba(255, 213, 0, 0.35) !important;
+    }
+    .components-grid-alertgrid-alertgroup-alert:has(.components-label[style*="255, 34, 12"]),
+    .components-grid-alertgrid-alertgroup:has(.components-grid-alertgrid-alertgroup-footer .components-label[style*="255, 34, 12"]) .components-grid-alertgrid-alertgroup-alert {
+      background-color: rgba(220, 53, 69, 0.3) !important;
+    }
+
+    /* Group title bar. Ordered so the highest severity in the group wins. */
+    .components-grid-alertgrid-alertgroup:has(.components-label[style*="135, 196, 224"]) .card-header {
+      background-color: rgba(13, 110, 253, 0.25) !important;
+    }
+    .components-grid-alertgrid-alertgroup:has(.components-label[style*="255, 174, 66"]) .card-header {
+      background-color: rgba(255, 213, 0, 0.35) !important;
+    }
+    .components-grid-alertgrid-alertgroup:has(.components-label[style*="255, 34, 12"]) .card-header {
+      background-color: rgba(220, 53, 69, 0.3) !important;
+    }
