@@ -29,18 +29,11 @@ spec:
             name: alerting-slack-api
             key: url
           color: '{{ template "slack.storpool.color" . }}'
-          title: '{{ template "slack.storpool.title" . }}'
-          title_link: '{{ template "slack.storpool.title_link" . }}'
+          # Must render empty but not be empty: without it Alertmanager adds its default title row.
+          title: '{{ "" }}'
           text: '{{ template "slack.storpool.text" . }}'
           fallback: '{{ template "slack.storpool.fallback" . }}'
           send_resolved: true
-          actions:
-            - type: button
-              text: 'Dashboard :grafana:'
-              url: '{{ template "__alert_dashboard_link" . }}'
-            - type: button
-              text: 'Silence :no_bell:'
-              url: '{{ template "__alert_silence_link" . }}'
     - name: 'slack_dont_send_resolved'
       slack_configs:
         - channel: '#infrastructure-alerts'
@@ -48,18 +41,11 @@ spec:
             name: alerting-slack-api
             key: url
           color: '{{ template "slack.storpool.color" . }}'
-          title: '{{ template "slack.storpool.title" . }}'
-          title_link: '{{ template "slack.storpool.title_link" . }}'
+          # Must render empty but not be empty: without it Alertmanager adds its default title row.
+          title: '{{ "" }}'
           text: '{{ template "slack.storpool.text" . }}'
           fallback: '{{ template "slack.storpool.fallback" . }}'
           send_resolved: false
-          actions:
-            - type: button
-              text: 'Dashboard :grafana:'
-              url: '{{ (index .Alerts 0).Annotations.node_stats_url }}'
-            - type: button
-              text: 'Silence :no_bell:'
-              url: '{{ template "__alert_silence_link" . }}'
     - name: 'slack_send_pre_merge'
       slack_configs:
         - channel: '#pre-merge'
@@ -67,18 +53,11 @@ spec:
             name: alerting-slack-api
             key: url
           color: '{{ template "slack.storpool.color" . }}'
-          title: '{{ template "slack.storpool.title" . }}'
-          title_link: '{{ template "slack.storpool.title_link" . }}'
+          # Must render empty but not be empty: without it Alertmanager adds its default title row.
+          title: '{{ "" }}'
           text: '{{ template "slack.storpool.text" . }}'
           fallback: '{{ template "slack.storpool.fallback" . }}'
           send_resolved: true
-          actions:
-            - type: button
-              text: 'Dashboard :grafana:'
-              url: '{{ template "__alert_dashboard_link" . }}'
-            - type: button
-              text: 'Silence :no_bell:'
-              url: '{{ template "__alert_silence_link" . }}'
   inhibit_rules:
     - source_matchers:
         - severity = critical

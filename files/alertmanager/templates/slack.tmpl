@@ -1,82 +1,38 @@
-{{ define "__alert_silence_link" -}}
-    {{- if eq .Status "firing" -}}
-        http://{{ alertmanager_internal_domain }}/#/silences/new?filter=%7B
-        {{- range .CommonLabels.SortedPairs -}}
-            {{- if ne .Name "alertname" -}}
-                {{- .Name }}%3D"{{- .Value | urlquery -}}"%2C%20
-            {{- end -}}
-        {{- end -}}
-        alertname%3D"{{- .CommonLabels.alertname -}}"%7D
+{{/* Karma view filtered on a single alert. Takes one alert, not the whole notification. */}}
+{{ define "__alert_link" -}}
+    http://{{ alertmanager_internal_domain }}/?q=alertname%3D{{ .Labels.alertname | urlquery }}
+    {{- if .Labels.instance }}&q=instance%3D{{ .Labels.instance | urlquery }}{{ end -}}
+{{- end }}
+
+{{/*
+  Exactly one line for one alert:
+    [FIRING] <link|alertname> · severity · `instance` — summary
+  Whitespace in the annotation is collapsed so that it can never span several lines.
+  A resolved alert prints its "resolved" annotation instead of the summary, when the rule has one.
+*/}}
+{{ define "__alert_line" -}}
+    [{{ .Status | toUpper }}] <{{ template "__alert_link" . }}|{{ .Labels.alertname }}>
+    {{- with .Labels.severity }} · {{ . }}{{ end -}}
+    {{- if .Labels.instance }} · `{{ .Labels.instance }}`
+    {{- else if eq .Labels.alertname "Watchdog" }} · `{{ alertmanager_internal_domain }}`
     {{- end -}}
+    {{- $text := or .Annotations.summary .Annotations.description -}}
+    {{- if and (eq .Status "resolved") .Annotations.resolved }}{{ $text = .Annotations.resolved }}{{ end -}}
+    {{- with $text }} —{{ reReplaceAll "^ | $" "" (reReplaceAll "\\s+" " " .) }}{{ end -}}
 {{- end }}
-
-{{ define "__alert_dashboard_link" -}}
-    {{- if eq (index .CommonLabels "kind") "host" -}}
-        https://inframon.storpool.com/d/rYdddlPWk/node-exporter-full?orgId=1&var-node={{ .CommonLabels.instance }}
-    {{- end -}}
-{{- end }}
-
-{{ define "__alert_severity" -}}
-    {{- if eq .CommonLabels.severity "critical" -}}
-    *Severity:* `Critical`
-    {{- else if eq .CommonLabels.severity "warning" -}}
-    *Severity:* `Warning`
-    {{- else if eq .CommonLabels.severity "info" -}}
-    *Severity:* `Info`
-    {{- else -}}
-    *Severity:* :question: {{ .CommonLabels.severity }}
-    {{- end }}
-{{- end }}
-
-{{ define "slack.storpool.title_link" -}}
-    http://{{ alertmanager_internal_domain }}/?q=instance%3D{{- .CommonLabels.instance | urlquery }}&q=alertname%3D{{- .CommonLabels.alertname | urlquery -}}
-{{- end }}
-
 
 {{ define "slack.storpool.username" }}Infrastructure Alert{{ end }}
 
-{{ define "slack.storpool.title" -}}
-  [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}
-{{- end }}
-
+{{/* One line per alert, firing ones first. */}}
 {{ define "slack.storpool.text" -}}
-    {{- if eq .Status "firing" -}}
-        {{ template "__alert_severity" . }}
+    {{- range $i, $alert := .Alerts.Firing -}}
+        {{- if $i }}{{ "\n" }}{{ end -}}
+        {{- template "__alert_line" $alert -}}
     {{- end -}}
-
-    {{- $kind := index .CommonLabels "kind" -}}
-    {{- $instance := index .CommonLabels "instance" -}}
-    {{- $label := "Instance" -}}
-
-    {{- if eq $kind "host" }}{{ $label = "Host" -}}
-    {{- else if eq $kind "device" }}{{ $label = "Device" -}}
-    {{- else if eq $kind "firewall" }}{{ $label = "Firewall" -}}
-    {{- end -}}
-
-    {{- range $i, $alert := .Alerts -}}
-        {{- if eq .Status "firing" -}}
-            {{- if eq .Labels.alertname "Watchdog" -}}
-                {{- "\n" -}}
-                env: {{ alertmanager_internal_domain }}
-            {{- end -}}
-            {{- if index .Labels "instance" -}}
-                {{- "\n" -}}
-                *{{ $label }}*: `{{ index .Labels "instance" }}`
-            {{- end -}}
-            {{- if index .Annotations "description" -}}
-                {{- "\n" -}}
-                {{- .Annotations.description -}}
-            {{- end -}}
-        {{- else if eq $.Status "resolved" -}}
-            {{- if $i }}{{ "\n" }}{{ end -}}
-            {{- if index .Annotations "resolved" -}}
-                {{- .Annotations.resolved -}}
-            {{- else if index .Labels "instance" -}}
-                *{{ $label }}*: `{{ index .Labels "instance" }}` has recovered.
-            {{- else -}}
-                Recovered.
-            {{- end -}}
-        {{- end -}}
+    {{- $firing := len .Alerts.Firing -}}
+    {{- range $i, $alert := .Alerts.Resolved -}}
+        {{- if or $i $firing }}{{ "\n" }}{{ end -}}
+        {{- template "__alert_line" $alert -}}
     {{- end -}}
 {{- end }}
 
@@ -94,25 +50,9 @@
     {{- end }}
 {{- end }}
 
-{{ define "slack.storpool.fallback" }}
-    {{ if eq .Status "firing" }}
-        {{- range .Alerts -}}
-            {{- if index .Annotations "description" -}}
-                {{ .Annotations.description }}
-            {{- end -}}
-            {{- " " -}}
-        {{- end }}
-    {{ else }}
-        {{- range .Alerts -}}
-            {{- if index .Annotations "resolved" -}}
-                {{ .Annotations.resolved }}
-            {{- else if eq (index .Labels "kind") "host" -}}
-                *Host*: `{{ .Labels.instance }}` has recovered.
-            {{- else if index .Labels "instance" -}}
-                *Device*: `{{ .Labels.instance }}` has recovered.
-            {{- else -}}
-                Recovered.
-            {{- end -}}
-        {{- end -}}
-    {{ end }}
-{{ end }}
+{{/* Plain text shown in notifications and previews, no Slack markup. */}}
+{{ define "slack.storpool.fallback" -}}
+    [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ len .Alerts.Firing }}{{ end }}] {{ .CommonLabels.alertname }}
+    {{- with .CommonLabels.severity }} ({{ . }}){{ end -}}
+    {{- range .Alerts }}{{ with .Labels.instance }} {{ . }}{{ end }}{{ end -}}
+{{- end }}
