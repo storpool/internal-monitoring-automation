@@ -22,10 +22,7 @@ data:
     alertAcknowledgement:
       enabled: true
     annotations:
-      strip:
-        - slack_full_msg
-      order:
-        - summary
+      keep:
         - description
     custom:
       css: /etc/karma/custom.css
@@ -48,6 +45,9 @@ data:
           "@alertmanager":
             - value: production
               color: "#e6e"
+          "@cluster":
+            - value_re: ".*"
+              color: "#7b7c7d"
           severity:
             - value: info
               color: "#87c4e0"
@@ -75,7 +75,15 @@ data:
      *   info     #87c4e0 = 135, 196, 224
      *   warning  #ffae42 = 255, 174, 66
      *   critical #ff220c = 255, 34, 12
+     *
+     * The same trick hides the @cluster label, which Karma has no option to
+     * turn off: every @cluster value gets the marker colour
+     *   @cluster #7b7c7d = 123, 124, 125
      */
+
+    .components-label[style*="123, 124, 125"] {
+      display: none !important;
+    }
 
     /* Alert rows. The severity badge sits on the row itself, or in the group
        footer when every alert in the group shares the same severity. */
