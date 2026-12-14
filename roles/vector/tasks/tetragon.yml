@@ -59,9 +59,7 @@
     owner: root
     group: root
     mode: "0644"
-  notify:
-    - Reloading systemd
-    - Restarting tetragon
+  register: vector_tetragon_unit
 
 - name: Creating the tetragon configuration directories
   ansible.builtin.file:
@@ -93,7 +91,7 @@
   loop: "{{ vector_tetragon_config | combine(vector_tetragon_options) | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
-  notify: Restarting tetragon
+  register: vector_tetragon_conf
 
 - name: Checking for an existing tetragon export file
   ansible.builtin.stat:
@@ -109,14 +107,14 @@
     mode: "0640"
   when: vector_tetragon_export_file.stat.exists
 
-- name: Starting the tetragon service
+# Restarted only when something changed, so the checks below see the current binaries and configuration. 
+- name: Starting tetragon with the current binaries and configuration
   ansible.builtin.systemd_service:
     name: tetragon
-    state: started
+    state: "{{ 'restarted' if (vector_tetragon_binaries is changed or vector_tetragon_unit is changed
+             or vector_tetragon_conf is changed) else 'started' }}"
     enabled: true
-
-- name: Flushing handlers
-  ansible.builtin.meta: flush_handlers
+    daemon_reload: "{{ vector_tetragon_unit is changed }}"
 
 - name: Checking if tetragon is healthy
   ansible.builtin.command:
