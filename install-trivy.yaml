@@ -1,0 +1,14 @@
+---
+- name: Configuring common settings
+  hosts: deploy_trivy
+  become_method: sudo
+  roles:
+    - name: infrastructure_host
+      become: true
+
+- name: Installing trivy
+  hosts: deploy_trivy
+  become_method: sudo
+  roles:
+    - name: trivy
+      become: true
