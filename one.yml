@@ -20,3 +20,4 @@ groups:
   ipsec_service: 'user_attributes.labels is defined and "Production" in user_attributes.labels and "ipsec" in user_attributes.labels and running | bool'
   process_exporter: 'user_attributes.labels is defined and "Production" in user_attributes.labels and "process-exporter" in user_attributes.labels and running | bool'
   deploy_vector: 'user_attributes.labels is defined and "Production" in user_attributes.labels and "vector" in user_attributes.labels and running | bool'
+  deploy_trivy: 'user_attributes.labels is defined and "Production" in user_attributes.labels and "trivy" in user_attributes.labels and running | bool'
