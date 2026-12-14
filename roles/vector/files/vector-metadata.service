@@ -1,0 +1,30 @@
+[Unit]
+Description=Update Vector StorPool metadata
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c ' \
+set -euo pipefail; \
+V=/etc/vector/system-logs.vrl; \
+C=""; I=""; \
+if [[ -r /etc/storpool.conf ]]; then \
+  C=$(grep -m1 "^SP_CLUSTER_NAME=" /etc/storpool.conf | cut -d= -f2- || true); \
+  I=$(grep -m1 "^SP_CLUSTER_ID=" /etc/storpool.conf | cut -d= -f2- || true); \
+fi; \
+T="$V.new"; \
+TVCONF=$(mktemp); \
+trap "rm -f \"$T\" \"$TVCONF\"" EXIT; \
+cp "$V" "$T"; \
+sed -i "/^\\.storpool_cluster =/d; /^\\.storpool_cluster_id =/d" "$T"; \
+if [[ -n "$C" ]]; then echo ".storpool_cluster = \\"$C\\"" >> "$T"; fi; \
+if [[ -n "$I" ]]; then echo ".storpool_cluster_id = \\"$I\\"" >> "$T"; fi; \
+if cmp -s "$T" "$V"; then exit 0; fi; \
+echo "{\\"sources\\":{\\"system_journal\\":{\\"type\\":\\"journald\\"}},\\"transforms\\":{\\"system_logs\\":{\\"type\\":\\"remap\\",\\"inputs\\":[\\"system_journal\\"],\\"file\\":\\"/etc/vector/system-logs.vrl.new\\"}},\\"sinks\\":{\\"out\\":{\\"type\\":\\"blackhole\\",\\"inputs\\":[\\"system_logs\\"]}}}" > "$TVCONF"; \
+if ! vector validate --config-json "$TVCONF"; then \
+  echo "Vector configuration validation failed"; \
+  exit 1; \
+fi; \
+install -o root -g vector -m 0640 "$T" "$V"; \
+systemctl reload vector.service; \
+echo "Vector Config updated with StorPool metadata." \
+'

@@ -31,10 +31,7 @@ transforms:
     type: remap
     inputs:
       - system_journal
-    source: |
-      .log_source = "system"
-      # journald already sets .host; only look it up when missing
-      if !exists(.host) { .host = get_hostname!() }
+    file: /etc/vector/system-logs.vrl
 {% if vector_tetragon_enabled | bool %}
 
   tetragon_json:

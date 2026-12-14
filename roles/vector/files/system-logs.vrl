@@ -1,0 +1,12 @@
+# DO NOT EDIT MANUALLY
+# Automatically maintained by vector-metadata.service.
+# Triggered by vector-metadata.path when /etc/storpool.conf changes.
+# Contains general system metadata.
+.log_source = "system"
+
+if !exists(.host) {
+  .host = get_hostname!()
+}
+
+# StorPool metadata
+

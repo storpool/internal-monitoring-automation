@@ -20,6 +20,11 @@ CPUQuota={{ trivy_audit_cpu_quota }}
 {% if trivy_audit_memory_max %}
 MemoryMax={{ trivy_audit_memory_max }}
 {% endif %}
+# An OOM kill stops only the trivy scan: the runner records it as failed and goes on (systemd 243+)
+OOMPolicy=continue
+# Parts of large files being scanned (split_mb), in RAM, removed when the run ends
+RuntimeDirectory=trivy-audit
+RuntimeDirectoryMode=0700
 # Reads the whole host, writes only to the cache and the reports
 PrivateTmp=true
 ProtectSystem=full

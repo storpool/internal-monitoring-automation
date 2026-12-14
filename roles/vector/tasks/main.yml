@@ -18,13 +18,17 @@
       - ansible_architecture in vector_deb_architectures
     fail_msg: "No vector package for {{ ansible_architecture }}"
 
+- name: Checking if the package manager is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_pkg_mgr in ["apt", "dnf", "dnf5", "zypper"]
+    fail_msg: "No vector install path for {{ ansible_pkg_mgr }}"
+
 - name: Checking if the vector package checksum is defined
   ansible.builtin.assert:
     that:
       - vector_package in vector_checksums
     fail_msg: "No checksum for {{ vector_package }}, add it to vector_checksums"
-  when:
-    - ansible_pkg_mgr in ["apt", "dnf", "dnf5"]
 
 - name: Creating the vector download directory
   ansible.builtin.file:
@@ -33,8 +37,6 @@
     owner: root
     group: root
     mode: "0755"
-  when:
-    - ansible_pkg_mgr in ["apt", "dnf", "dnf5"]
 
 - name: Downloading vector
   ansible.builtin.get_url:
@@ -44,8 +46,6 @@
     owner: root
     group: root
     mode: "0644"
-  when:
-    - ansible_pkg_mgr in ["apt", "dnf", "dnf5"]
 
 - name: Installing vector via apt
   ansible.builtin.apt:
@@ -61,6 +61,17 @@
     disable_gpg_check: true
   when:
     - ansible_pkg_mgr in ["dnf", "dnf5"]
+  notify: Restarting vector
+
+# There is no zypper module in ansible.builtin. The release RPM is unsigned, the checksum above
+# vouches for it. --oldpackage lets a lower vector_version downgrade the host.
+- name: Installing vector via zypper
+  ansible.builtin.command:
+    cmd: zypper --non-interactive install --allow-unsigned-rpm --oldpackage /var/cache/vector/{{ vector_package }}
+  register: vector_zypper_install
+  changed_when: "'Nothing to do.' not in vector_zypper_install.stdout"
+  when:
+    - ansible_pkg_mgr == "zypper"
   notify: Restarting vector
 
 # The package postinst does this too, but only if the group existed at install time
@@ -85,6 +96,16 @@
   when: vector_tetragon_enabled | bool
   notify: Restarting vector
 
+- name: Adding the system logs VRL program if missing
+  ansible.builtin.copy:
+    dest: /etc/vector/system-logs.vrl
+    src: system-logs.vrl
+    owner: root
+    group: vector
+    mode: "0640"
+    force: false
+  notify: Restarting vector
+
 - name: Configuring vector
   ansible.builtin.template:
     dest: /etc/vector/vector.yaml
@@ -93,6 +114,8 @@
     group: vector
     mode: "0640"
     validate: /usr/bin/vector validate --no-environment --config-yaml %s
+  # the file holds the VictoriaLogs password, keep it out of --diff output
+  diff: false
   notify: Restarting vector
 
 - name: Creating vector drop-in directory
@@ -120,8 +143,34 @@
     state: started
     enabled: true
 
+- name: Create StorPool configuration watcher for Vector metadata 
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/vector-metadata.path
+    src: vector-metadata.path
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reloading systemd
+    - Restarting vector-metadata.path
+
+- name: Create Vector StorPool metadata updater
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/vector-metadata.service
+    src: vector-metadata.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reloading systemd
+
 - name: Flushing handlers
   ansible.builtin.meta: flush_handlers
+
+- name: Applying StorPool metadata to Vector configuration
+  ansible.builtin.systemd_service:
+    name: vector-metadata.service
+    state: started
 
 - name: Checking if vector is healthy
   ansible.builtin.uri:

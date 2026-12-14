@@ -88,6 +88,9 @@ trivy_audit_skip_dirs:
   - /var/lib/ceph
   - /etc/pve
   - /mnt/pve
+# Added to trivy_audit_skip_dirs for a host or group (build results, data dirs), e.g.
+# [ /home/jenkins/allresults ]
+trivy_audit_skip_dirs_extra: []
 # Mounts of these types are never scanned by rootfs and fs jobs (network and pseudo filesystems)
 trivy_audit_skip_fstypes:
   - proc
@@ -129,13 +132,21 @@ trivy_audit_skip_fstypes:
 #             skipped otherwise. No when: the job always runs.
 #   foreach   optional shell command, the job runs once per line it prints, {} in args becomes the line
 #   enabled   false keeps the job defined but does not run it
+#   split_mb  fs jobs only: text files bigger than this many MB are scanned in line-aligned parts
+#             of this size, one part at a time in RAM, so trivy never loads a whole large file
 # Use !unsafe for strings with {{ }}, so Ansible leaves them alone. Change the set per host group
 # with trivy_audit_jobs_extra and trivy_audit_jobs_exclude rather than copying the list.
 trivy_audit_jobs:
-  # The host itself, always: OS and language packages, misconfigurations and secrets
+  # The host itself, always: OS and language packages and misconfigurations
   - name: os
-    args: [rootfs, --scanners, "vuln,misconfig,secret", --list-all-pkgs,
-           --skip-dirs, "{{ trivy_audit_skip_dirs | join(',') }}", /]
+    args: [rootfs, --scanners, "vuln,misconfig", --list-all-pkgs,
+           --skip-dirs, "{{ (trivy_audit_skip_dirs + trivy_audit_skip_dirs_extra) | join(',') }}", /]
+
+  # Secrets on the host, always. A separate run, as it reads every file: one file at a time keeps
+  # the memory low, and the os results survive if it fails.
+  - name: os-secrets
+    args: [rootfs, --scanners, secret, --parallel, "1",
+           --skip-dirs, "{{ (trivy_audit_skip_dirs + trivy_audit_skip_dirs_extra) | join(',') }}", /]
 
   - name: docker
     when:

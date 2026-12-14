@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch StorPool configuration for Vector metadata
+
+[Path]
+PathChanged=/etc/storpool.conf
+Unit=vector-metadata.service
+
+[Install]
+WantedBy=multi-user.target
