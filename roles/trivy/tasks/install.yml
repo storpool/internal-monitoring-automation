@@ -1,0 +1,197 @@
+---
+- name: Checking if the trivy version is set
+  ansible.builtin.assert:
+    that:
+      - trivy_version | length > 0
+    fail_msg: Set trivy_version and trivy_checksums to a release from https://github.com/aquasecurity/trivy/releases
+
+- name: Checking if the trivy version is allowed
+  ansible.builtin.assert:
+    that:
+      - trivy_version not in trivy_blocked_versions
+    fail_msg: "trivy {{ trivy_version }} is in trivy_blocked_versions, pin a different release"
+
+- name: Checking if the package manager is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_pkg_mgr in ["apt", "dnf", "dnf5", "zypper"]
+    fail_msg: "No trivy install for {{ ansible_pkg_mgr }}"
+
+- name: Checking if the host architecture is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_architecture in trivy_architectures
+    fail_msg: "No trivy package for {{ ansible_architecture }}"
+
+- name: Checking if the trivy package checksum is defined
+  ansible.builtin.assert:
+    that:
+      - trivy_package in trivy_checksums
+    fail_msg: "No checksum for {{ trivy_package }}, add it to trivy_checksums"
+
+- name: Checking the audit jobs
+  ansible.builtin.assert:
+    that:
+      - trivy_audit_job_list | map(attribute='name') | unique | length == trivy_audit_job_list | length
+      - trivy_audit_job_list | map(attribute='name') | reject('match', '^[a-z0-9][a-z0-9_-]*$') | list | length == 0
+      - trivy_audit_job_list | rejectattr('args', 'defined') | list | length == 0
+    fail_msg: >-
+      Every audit job needs a unique name made of [a-z0-9_-] and the trivy args.
+      Jobs: {{ trivy_audit_job_list | map(attribute='name', default='<no name>') | join(', ') }}
+
+- name: Checking the trivy server settings
+  ansible.builtin.assert:
+    that:
+      - trivy_server_url is match('https?://')
+      - trivy_server_token is defined
+      - trivy_server_token | length > 0
+    fail_msg: Set trivy_server_url and trivy_server_token (Ascender credential or extra variable)
+    quiet: true
+
+- name: Checking the audit schedule
+  ansible.builtin.command:
+    cmd: systemd-analyze calendar {{ trivy_audit_schedule | quote }}
+  changed_when: false
+
+- name: Collecting the installed packages
+  ansible.builtin.package_facts:
+
+- name: Reporting a blocked trivy release on the host
+  ansible.builtin.debug:
+    msg: "Replacing the blocked trivy {{ trivy_installed_version }} with {{ trivy_version }}"
+  when: trivy_installed_version in trivy_blocked_versions
+  vars:
+    trivy_installed_version: "{{ (ansible_facts.packages.trivy | default([{}]))[0].version | default('') }}"
+
+- name: Creating the trivy download directory
+  ansible.builtin.file:
+    path: "{{ trivy_download_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Downloading trivy
+  ansible.builtin.get_url:
+    url: "{{ trivy_release_url }}/{{ trivy_package }}"
+    dest: "{{ trivy_download_dir }}/{{ trivy_package }}"
+    checksum: "sha256:{{ trivy_checksums[trivy_package] }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Installing trivy via apt
+  ansible.builtin.apt:
+    deb: "{{ trivy_download_dir }}/{{ trivy_package }}"
+  when:
+    - ansible_pkg_mgr == "apt"
+
+- name: Installing trivy via dnf
+  ansible.builtin.dnf:
+    name: "{{ trivy_download_dir }}/{{ trivy_package }}"
+    state: present
+    disable_gpg_check: true
+    allow_downgrade: true
+  when:
+    - ansible_pkg_mgr in ["dnf", "dnf5"]
+
+- name: Installing trivy via zypper
+  community.general.zypper:
+    name: "{{ trivy_download_dir }}/{{ trivy_package }}"
+    state: present
+    disable_gpg_check: true
+    oldpackage: true
+  when:
+    - ansible_pkg_mgr == "zypper"
+
+- name: Reading the installed trivy version
+  ansible.builtin.command:
+    cmd: /usr/bin/trivy version --format json
+  register: trivy_installed
+  changed_when: false
+
+- name: Checking the installed trivy version
+  ansible.builtin.assert:
+    that:
+      - (trivy_installed.stdout | from_json).Version == trivy_version
+    fail_msg: "trivy {{ (trivy_installed.stdout | from_json).Version }} is installed instead of {{ trivy_version }}"
+
+# Older packages are kept out of reach, a blocked release must not be installable from the cache
+- name: Listing the downloaded trivy packages
+  ansible.builtin.find:
+    paths: "{{ trivy_download_dir }}"
+    patterns: "trivy_*"
+  register: trivy_downloads
+
+- name: Removing the other trivy packages
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ trivy_downloads.files | map(attribute='path') | reject('eq', trivy_download_dir ~ '/' ~ trivy_package) | list }}"
+
+- name: Creating the trivy directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/trivy-audit, group: root, mode: "0755" }
+    - { path: "{{ trivy_audit_cache_dir }}", group: root, mode: "0700" }
+    - { path: "{{ trivy_audit_log_dir }}", group: root, mode: "0750" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Installing the audit runner dependencies
+  ansible.builtin.package:
+    name:
+      - jq
+      - curl
+      - gzip
+    state: present
+
+- name: Adding the audit runner
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/trivy-audit
+    src: trivy-audit.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configuring the audit jobs
+  ansible.builtin.copy:
+    dest: /etc/trivy-audit/jobs.json
+    content: "{{ trivy_audit_config | to_nice_json(indent=2) }}\n"
+    owner: root
+    group: root
+    # holds the token
+    mode: "0600"
+    validate: >-
+      jq -e '(.jobs | map(.name) | unique | length) == (.jobs | length)
+      and all(.jobs[]; (.name | test("^[a-z0-9][a-z0-9_-]*$")) and (.args | type == "array" and length > 0))' %s
+  # keeps the token out of --diff output
+  diff: false
+
+- name: Adding the audit systemd units
+  ansible.builtin.template:
+    dest: "/etc/systemd/system/{{ item }}"
+    src: "{{ item }}.j2"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - trivy-audit.service
+    - trivy-audit.timer
+  notify:
+    - Reloading systemd
+    - Restarting the trivy audit timer
+
+- name: Flushing handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Starting the audit timer
+  ansible.builtin.systemd_service:
+    name: trivy-audit.timer
+    state: started
+    enabled: true

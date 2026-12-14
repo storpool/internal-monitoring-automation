@@ -1,0 +1,16 @@
+---
+trivy_audit_job_list: "{{ (trivy_audit_jobs + trivy_audit_jobs_extra) | rejectattr('name', 'in', trivy_audit_jobs_exclude) | list }}"
+
+# /etc/trivy-audit/jobs.json, read by /usr/local/sbin/trivy-audit. Holds the token, root only.
+trivy_audit_config:
+  server: "{{ trivy_server_url }}"
+  token: "{{ trivy_server_token }}"
+  report_url: "{{ trivy_audit_report_url }}"
+  log_dir: "{{ trivy_audit_log_dir }}"
+  retention_days: "{{ trivy_audit_retention_days | int }}"
+  skip_fstypes: "{{ trivy_audit_skip_fstypes }}"
+  common_args: "{{ ['--cache-dir', trivy_audit_cache_dir, '--timeout', (trivy_audit_timeout | string) ~ 's']
+    + (['--java-db-repository', trivy_audit_java_db_repository | join(',')] if trivy_audit_java_db_repository else [])
+    + (['--checks-bundle-repository', trivy_audit_checks_bundle_repository] if trivy_audit_checks_update | bool else ['--skip-check-update'])
+    + trivy_audit_extra_args }}"
+  jobs: "{{ trivy_audit_job_list }}"

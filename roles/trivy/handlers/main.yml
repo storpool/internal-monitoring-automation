@@ -1,0 +1,9 @@
+---
+- name: Reloading systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restarting the trivy audit timer
+  ansible.builtin.systemd_service:
+    name: trivy-audit.timer
+    state: restarted

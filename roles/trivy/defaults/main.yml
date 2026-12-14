@@ -1,0 +1,166 @@
+---
+# present installs trivy and the audit timer. absent is the kill switch: it stops the timer and
+# removes trivy, the audit runner, its config, cache and reports from the host.
+trivy_state: present
+
+# Caching proxy in front of https://github.com, the release paths stay the same
+trivy_github_proxy_url: "https://git-release-proxy.storpool.net"
+
+# Pinned release from https://github.com/aquasecurity/trivy/releases. Bumping it upgrades the hosts,
+# setting an older one downgrades them. Adopt a release only after it has been public for about a
+# week, malicious releases are usually pulled within hours.
+trivy_version: "0.77.0"
+trivy_release_url: "{{ trivy_github_proxy_url }}/aquasecurity/trivy/releases/download/v{{ trivy_version }}"
+# sha256 of the release packages, from trivy_<version>_checksums.txt on GitHub. Update them together
+# with trivy_version, the download fails for a package that is not listed here. aarch64 hosts need
+# the Linux-ARM64 packages (Linux-ARM is 32-bit ARM).
+trivy_checksums:
+  trivy_0.77.0_Linux-64bit.deb: 3f33e06f2c6b6b287de5b5dcfd0d901d0f58d96551bd7cb6d461ad17792e7d77
+  trivy_0.77.0_Linux-64bit.rpm: e97ad334fe89870cac76d1c9ef3a6ea440874ffff06ef903adea5d176925b861
+trivy_architectures:
+  x86_64: 64bit
+  aarch64: ARM64
+trivy_package: "trivy_{{ trivy_version }}_Linux-{{ trivy_architectures[ansible_architecture] }}.{{ 'deb' if ansible_pkg_mgr == 'apt' else 'rpm' }}"
+
+# Releases that must never run. The playbook refuses to install one, and hosts that still run one
+# are moved to trivy_version. Add a release here as soon as it is reported malicious.
+trivy_blocked_versions:
+  - "0.69.4"  # built from Aqua's compromised release pipeline, March 2026
+
+# When the scans run, applied per host group: daily, weekly or any systemd OnCalendar expression
+trivy_audit_schedule: daily
+# Spreads the runs of a group over this window, so the hosts do not hit the DB mirror at once
+trivy_audit_randomized_delay: 4h
+
+# Trivy server the hosts scan against (client mode): it holds the vulnerability DB, so the hosts
+# do not download it. The built-in server of the Trivy Operator, see trivy-operator/README.md.
+# Its version must be trivy_version.
+trivy_server_url: "https://trivy.storpool.net"
+# trivy_server_token has no default, set it from an Ascender credential or extra variable. It
+# authenticates the scans and the report upload.
+# Where the reports are POSTed (Vector in Kubernetes -> VictoriaLogs). "" keeps them on the host only.
+trivy_audit_report_url: "{{ trivy_server_url }}/reports"
+
+# Reports in /var/log/trivy are removed after this many days, VictoriaLogs keeps them long-term
+trivy_audit_retention_days: 14
+trivy_audit_log_dir: /var/log/trivy
+trivy_audit_cache_dir: /var/cache/trivy
+
+# The misconfiguration checks and the Java DB are still used on the host (ghcr-proxy, see
+# k8s ghcr-proxy/README.md). Trivy tries them in order and moves to the next one on a 429 or 5xx.
+# An empty list uses the trivy defaults (mirror.gcr.io / ghcr.io directly).
+trivy_audit_java_db_repository:
+  - ghcr-proxy.storpool.net/aquasecurity/trivy-java-db:1
+  - gcr-mirror-proxy.storpool.net/aquasec/trivy-java-db:1
+# Misconfiguration checks. false: the checks built into the trivy release, nothing is downloaded,
+# they move on with trivy_version. true: the current bundle from trivy_audit_checks_bundle_repository,
+# a single repository (trivy takes no list here).
+trivy_audit_checks_update: false
+trivy_audit_checks_bundle_repository: ghcr-proxy.storpool.net/aquasecurity/trivy-checks:1
+
+# Limits of a single trivy scan (seconds) and of the whole run
+trivy_audit_timeout: 3600
+trivy_audit_service_timeout: 6h
+trivy_audit_memory_max: 2G
+trivy_audit_cpu_quota: 100%
+# Extra flags for every trivy scan, e.g. [ --parallel, "2" ]
+trivy_audit_extra_args: []
+
+# Never scanned by the os job
+trivy_audit_skip_dirs:
+  - /proc
+  - /sys
+  - /dev
+  - /run
+  - /tmp
+  - /var/tmp
+  - /mnt
+  - /media
+  - /var/log
+  - /var/cache
+  - /var/lib/docker
+  - /var/lib/containerd
+  - /var/lib/containers
+  - /var/lib/kubelet
+  - /var/lib/libvirt/images
+  - /var/lib/one/datastores
+  - /var/lib/vz
+  - /var/lib/ceph
+  - /etc/pve
+  - /mnt/pve
+# Mounts of these types are never scanned by rootfs and fs jobs (network and pseudo filesystems)
+trivy_audit_skip_fstypes:
+  - proc
+  - sysfs
+  - devtmpfs
+  - devpts
+  - tmpfs
+  - cgroup
+  - cgroup2
+  - securityfs
+  - debugfs
+  - tracefs
+  - bpf
+  - configfs
+  - pstore
+  - mqueue
+  - hugetlbfs
+  - binfmt_misc
+  - efivarfs
+  - autofs
+  - rpc_pipefs
+  - nsfs
+  - overlay
+  - squashfs
+  - nfs
+  - nfs4
+  - cifs
+  - smb3
+  - ceph
+  - glusterfs
+  - 9p
+  - fuse
+  - fuse.*
+
+# The scan jobs, /etc/trivy-audit/jobs.json, run one after another. Per job:
+#   name      unique, [a-z0-9_-], names the report file and the scan.job field
+#   args      the trivy command line, without the output and cache flags the runner adds
+#   when      optional shell condition, or a list of them that must all succeed; the job is
+#             skipped otherwise. No when: the job always runs.
+#   foreach   optional shell command, the job runs once per line it prints, {} in args becomes the line
+#   enabled   false keeps the job defined but does not run it
+# Use !unsafe for strings with {{ }}, so Ansible leaves them alone. Change the set per host group
+# with trivy_audit_jobs_extra and trivy_audit_jobs_exclude rather than copying the list.
+trivy_audit_jobs:
+  # The host itself, always: OS and language packages, misconfigurations and secrets
+  - name: os
+    args: [rootfs, --scanners, "vuln,misconfig,secret", --list-all-pkgs,
+           --skip-dirs, "{{ trivy_audit_skip_dirs | join(',') }}", /]
+
+  - name: docker
+    when:
+      - command -v docker
+      - docker info
+    foreach: !unsafe "docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>' | sort -u"
+    args: [image, --image-src, docker, --scanners, "vuln,misconfig,secret", "{}"]
+
+  - name: podman
+    when:
+      - command -v podman
+      - systemctl is-active --quiet podman.socket
+    foreach: !unsafe "podman images --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>' | sort -u"
+    args: [image, --image-src, podman, --scanners, "vuln,misconfig,secret", "{}"]
+
+  # Standalone containerd. Kubernetes nodes (namespace k8s.io) are covered by the Trivy Operator.
+  - name: containerd
+    when:
+      - command -v ctr
+      - ctr --namespace default images ls -q | grep -q .
+    foreach: "ctr --namespace default images ls -q | grep -v sha256: | sort -u"
+    args: [image, --image-src, containerd, --scanners, "vuln,misconfig,secret", "{}"]
+
+trivy_audit_jobs_extra: []
+# Job names to leave out on a host or group, e.g. [ containerd ]
+trivy_audit_jobs_exclude: []
+
+trivy_download_dir: /var/cache/trivy-packages

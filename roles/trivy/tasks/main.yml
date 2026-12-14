@@ -1,0 +1,14 @@
+---
+- name: Checking the trivy state
+  ansible.builtin.assert:
+    that:
+      - trivy_state in ["present", "absent"]
+    fail_msg: "trivy_state must be present or absent, not {{ trivy_state }}"
+
+- name: Removing trivy
+  ansible.builtin.include_tasks: remove.yml
+  when: trivy_state == "absent"
+
+- name: Installing trivy
+  ansible.builtin.include_tasks: install.yml
+  when: trivy_state == "present"

@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Trivy security audit ({{ trivy_audit_schedule }})
+
+[Timer]
+OnCalendar={{ trivy_audit_schedule }}
+RandomizedDelaySec={{ trivy_audit_randomized_delay }}
+# Catch up on a run missed while the host was down
+Persistent=true
+
+[Install]
+WantedBy=timers.target

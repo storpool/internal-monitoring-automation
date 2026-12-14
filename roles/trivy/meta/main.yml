@@ -1,0 +1,9 @@
+galaxy_info:
+  author: Martin Yalamov
+  description: Installs Trivy and runs a scheduled security audit against a Trivy server and sends the reports to VictoriaLogs
+  company: StorPool Inc.
+  license: license (GPL-2.0-or-later, MIT, etc)
+  min_ansible_version: "2.15"
+  galaxy_tags: []
+
+dependencies: []

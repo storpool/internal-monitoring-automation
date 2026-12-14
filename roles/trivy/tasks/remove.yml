@@ -1,0 +1,37 @@
+---
+- name: Checking for the audit timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/trivy-audit.timer
+  register: trivy_audit_timer_unit
+
+- name: Stopping the audit timer
+  ansible.builtin.systemd_service:
+    name: trivy-audit.timer
+    state: stopped
+    enabled: false
+  when: trivy_audit_timer_unit.stat.exists
+
+- name: Stopping a running audit
+  ansible.builtin.systemd_service:
+    name: trivy-audit.service
+    state: stopped
+  when: trivy_audit_timer_unit.stat.exists
+
+- name: Removing trivy
+  ansible.builtin.package:
+    name: trivy
+    state: absent
+
+- name: Removing the audit files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/trivy-audit.timer
+    - /etc/systemd/system/trivy-audit.service
+    - /usr/local/sbin/trivy-audit
+    - /etc/trivy-audit
+    - "{{ trivy_audit_cache_dir }}"
+    - "{{ trivy_download_dir }}"
+    - "{{ trivy_audit_log_dir }}"
+  notify: Reloading systemd

@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Trivy security audit
+Documentation=https://trivy.dev
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/sbin/trivy-audit /etc/trivy-audit/jobs.json
+UMask=0027
+TimeoutStartSec={{ trivy_audit_service_timeout }}
+# Stay out of the way of the production workload
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+{% if trivy_audit_cpu_quota %}
+CPUQuota={{ trivy_audit_cpu_quota }}
+{% endif %}
+{% if trivy_audit_memory_max %}
+MemoryMax={{ trivy_audit_memory_max }}
+{% endif %}
+# Reads the whole host, writes only to the cache and the reports
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+NoNewPrivileges=true
