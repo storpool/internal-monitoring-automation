@@ -49,7 +49,7 @@
     owner: root
     group: root
     mode: preserve
-  notify: Restarting tetragon
+  register: vector_tetragon_binaries
 
 - name: Adding the tetragon systemd service unit file
   ansible.builtin.copy:
